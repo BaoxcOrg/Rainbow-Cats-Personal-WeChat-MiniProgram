@@ -41,11 +41,14 @@
         "showES6CompileOption": false,
         "useCompilerPlugins": false,
         "ignoreUploadUnusedFiles": true,
-        "useStaticServer": true
+        "useStaticServer": true,
+        "compileWorklet": false,
+        "localPlugins": false,
+        "condition": false
     },
     "compileType": "miniprogram",
     "libVersion": "2.14.1",
-    "appid": "wx461db390b6650bea",
+    "appid": "wx18f1b3565b93d0bb",
     "projectname": "DailyMissions",
     "miniprogramRoot": "miniprogram/",
     "cloudfunctionRoot": "cloudfunctions/",
@@ -55,5 +58,6 @@
     "editorSetting": {
         "tabIndent": "insertSpaces",
         "tabSize": 4
-    }
+    },
+    "simulatorPluginLibVersion": {}
 }
