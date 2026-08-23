@@ -134,7 +134,13 @@ Page({
       })
       return
     }else{
-        await wx.cloud.callFunction({name: 'addElement', data: this.data}).then(
+        await wx.cloud.callFunction({name: 'addElement', data: {
+          list: this.data.list,
+          credit: this.data.credit,
+          title: this.data.title,
+          desc: this.data.desc,
+          purchaseMode: this.data.purchaseMode,
+        }}).then(
             () => {
                 wx.showToast({
                     title: '添加成功',

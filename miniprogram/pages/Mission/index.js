@@ -190,7 +190,23 @@ Page({
     }
 
     await this.ensureCurrentOpenId()
-    const missionStatus = mission.status || (mission.available === false ? 'done' : 'open')
+    const latestRes = await wx.cloud.callFunction({
+      name: 'getElementById',
+      data: {
+        list: getApp().globalData.collectionMissionList,
+        _id: mission._id,
+      }
+    })
+    if (!latestRes.result.data.length) {
+      wx.showToast({
+        title: '任务不存在',
+        icon: 'error',
+        duration: 2000
+      })
+      return
+    }
+    const latestMission = this.normalizeMission(latestRes.result.data[0])
+    const missionStatus = latestMission.status
 
     if (missionStatus === 'done') {
       wx.showToast({
@@ -202,9 +218,9 @@ Page({
     }
 
     if (missionStatus === 'pending') {
-      if (mission._openid === this.data.currentOpenid) {
-        await this.confirmMission(mission)
-      } else if (mission.applicantOpenid === this.data.currentOpenid) {
+      if (latestMission._openid === this.data.currentOpenid) {
+        await this.confirmMission(latestMission)
+      } else if (latestMission.applicantOpenid === this.data.currentOpenid) {
         wx.showToast({
           title: '已申请，等待对方确认',
           icon: 'none',
@@ -220,7 +236,7 @@ Page({
       return
     }
 
-    if (mission._openid === this.data.currentOpenid) {
+    if (latestMission._openid === this.data.currentOpenid) {
       wx.showToast({
         title: '不能申请自己的任务',
         icon: 'error',
@@ -229,7 +245,7 @@ Page({
       return
     }
 
-    await this.applyMission(mission)
+    await this.applyMission(latestMission)
   },
 
   async applyMission(mission) {

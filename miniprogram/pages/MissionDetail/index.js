@@ -119,6 +119,8 @@ Page({
   },
 
   async handleMissionAction() {
+    await this.refreshMission()
+
     if (!this.data.mission || !this.data.canAct) {
       return
     }
