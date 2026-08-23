@@ -20,7 +20,6 @@ exports.main = async (context) => {
   }
 
   const currentOpenid = cloud.getWXContext().OPENID
-
   const missionRes = await db.collection(missionList).doc(missionId).get()
   if (!missionRes.data) {
     return {
@@ -29,26 +28,13 @@ exports.main = async (context) => {
     }
   }
 
-  const missionOwnerOpenid = missionRes.data._openid
-  if (missionOwnerOpenid === currentOpenid) {
+  if (missionRes.data._openid !== currentOpenid) {
     return {
       ok: false,
-      reason: 'self_mission'
+      reason: 'not_owner'
     }
   }
 
-  const userRes = await db.collection(userList).where({
-    _openid: missionOwnerOpenid
-  }).get()
-
-  if (!userRes.data.length) {
-    return {
-      ok: false,
-      reason: 'user_not_found'
-    }
-  }
-
-  const targetUserId = userRes.data[0]._id
   const transaction = await db.startTransaction()
 
   try {
@@ -63,15 +49,8 @@ exports.main = async (context) => {
       }
     }
 
-    if (latestMissionRes.data._openid === currentOpenid) {
-      await transaction.rollback()
-      return {
-        ok: false,
-        reason: 'self_mission'
-      }
-    }
-
-    if (latestMissionRes.data.available !== true) {
+    const missionStatus = latestMissionRes.data.status || (latestMissionRes.data.available === false ? 'done' : 'open')
+    if (missionStatus === 'done' || latestMissionRes.data.available === false) {
       await transaction.rollback()
       return {
         ok: false,
@@ -79,8 +58,25 @@ exports.main = async (context) => {
       }
     }
 
-    const latestMissionCredit = Number(latestMissionRes.data.credit)
-    if (!Number.isFinite(latestMissionCredit)) {
+    if (missionStatus !== 'pending') {
+      await transaction.rollback()
+      return {
+        ok: false,
+        reason: 'not_pending'
+      }
+    }
+
+    const applicantOpenid = latestMissionRes.data.applicantOpenid
+    if (!applicantOpenid) {
+      await transaction.rollback()
+      return {
+        ok: false,
+        reason: 'invalid_state'
+      }
+    }
+
+    const missionCredit = Number(latestMissionRes.data.credit)
+    if (!Number.isFinite(missionCredit)) {
       await transaction.rollback()
       return {
         ok: false,
@@ -88,15 +84,32 @@ exports.main = async (context) => {
       }
     }
 
+    const applicantRes = await db.collection(userList).where({
+      _openid: applicantOpenid
+    }).get()
+
+    if (!applicantRes.data.length) {
+      await transaction.rollback()
+      return {
+        ok: false,
+        reason: 'user_not_found'
+      }
+    }
+
+    const applicantUserId = applicantRes.data[0]._id
+
     await missionDoc.update({
       data: {
-        available: false
+        available: false,
+        status: 'done',
+        confirmedOpenid: currentOpenid,
+        confirmedAt: db.serverDate()
       }
     })
 
-    await transaction.collection(userList).doc(targetUserId).update({
+    await transaction.collection(userList).doc(applicantUserId).update({
       data: {
-        credit: db.command.inc(latestMissionCredit)
+        credit: db.command.inc(missionCredit)
       }
     })
 
@@ -104,7 +117,8 @@ exports.main = async (context) => {
 
     return {
       ok: true,
-      reward: latestMissionCredit
+      reward: missionCredit,
+      applicantOpenid
     }
   } catch (error) {
     try {
@@ -114,7 +128,8 @@ exports.main = async (context) => {
     }
 
     const latestMissionRes = await db.collection(missionList).doc(missionId).get()
-    if (latestMissionRes.data && latestMissionRes.data.available === false) {
+    const missionStatus = latestMissionRes.data ? (latestMissionRes.data.status || (latestMissionRes.data.available === false ? 'done' : 'open')) : ''
+    if (missionStatus === 'done' || (latestMissionRes.data && latestMissionRes.data.available === false)) {
       return {
         ok: false,
         reason: 'already_completed'

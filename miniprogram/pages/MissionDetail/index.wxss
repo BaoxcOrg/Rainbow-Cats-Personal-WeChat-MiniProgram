@@ -15,3 +15,21 @@
   color: darkgray;
   margin-left: 10px;
 }
+
+.mission-action {
+  margin: 16px 0 24px;
+  width: 100%;
+  border-radius: 6px;
+  background: #353535;
+  color: white;
+  font-size: medium;
+}
+
+.mission-action::after {
+  border: none;
+}
+
+.mission-action[disabled] {
+  background: #cfcfcf;
+  color: #666;
+}

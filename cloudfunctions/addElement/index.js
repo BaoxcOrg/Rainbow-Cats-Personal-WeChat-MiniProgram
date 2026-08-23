@@ -20,6 +20,9 @@ exports.main = async (context) => {
       desc: context.desc,
 
       available: true,
+      status: 'open',
+      applicantOpenid: '',
+      confirmedOpenid: '',
       star: false
     }
   })
