@@ -67,8 +67,9 @@ Page({
     })
   },
   onCreditInput(e) {
+    const credit = Number(e.detail.value)
     this.setData({
-      credit: e.detail.value
+      credit: Number.isFinite(credit) ? Math.min(this.data.maxCredit, Math.max(0, Math.floor(credit))) : 0
     })
   },
   onPresetChange(e){
