@@ -137,54 +137,56 @@ Page({
     const itemIndex = element.currentTarget.dataset.index
     const item = isUpper === true ? this.data.unboughtItems[itemIndex] : this.data.boughtItems[itemIndex]
 
+    //处理完成点击事件
+    if (index === 0) {
+      if(isUpper) {
+        await this.buyItem(element)
+      }else{
+        wx.showToast({
+          title: '物品已被购买',
+          icon: 'error',
+          duration: 2000
+        })
+      }
+      return
+    }
+
     await wx.cloud.callFunction({name: 'getOpenId'}).then(async openid => {
-        //处理完成点击事件
-        if (index === 0) {
-            if(isUpper) {
-                this.buyItem(element)
-            }else{
-                wx.showToast({
-                    title: '物品已被购买',
-                    icon: 'error',
-                    duration: 2000
-                })
-            }
-            
-        }else if(item._openid === openid.result){
-            //处理星标按钮点击事件
-            if (index === 1) {
-                wx.cloud.callFunction({name: 'editStar', data: {_id: item._id, list: getApp().globalData.collectionMarketList, value: !item.star}})
-                //更新本地数据
-                item.star = !item.star
-            }
-            
-            //处理删除按钮点击事件
-            else if (index === 2) {
-                wx.cloud.callFunction({name: 'deleteElement', data: {_id: item._id, list: getApp().globalData.collectionMarketList}})
-                //更新本地数据
-                if(isUpper) this.data.unboughtItems.splice(itemIndex, 1) 
-                else  this.data.boughtItems.splice(itemIndex, 1) 
-                //如果删除完所有事项，刷新数据，让页面显示无事项图片
-                if (this.data.unboughtItems.length === 0 && this.data.boughtItems.length === 0) {
-                    this.setData({
-                    allItems: [],
-                    unboughtItems: [],
-                    boughtItems: []
-                    })
-                }
-            }
-
-            //触发显示更新
-            this.setData({boughtItems: this.data.boughtItems, unboughtItems: this.data.unboughtItems})
-
-        //如果编辑的不是自己的商品，显示提醒
-        }else{
-            wx.showToast({
-            title: '只能编辑自己的商品',
-            icon: 'error',
-            duration: 2000
-            })
+      if(item._openid === openid.result){
+        //处理星标按钮点击事件
+        if (index === 1) {
+          wx.cloud.callFunction({name: 'editStar', data: {_id: item._id, list: getApp().globalData.collectionMarketList, value: !item.star}})
+          //更新本地数据
+          item.star = !item.star
         }
+
+        //处理删除按钮点击事件
+        else if (index === 2) {
+          wx.cloud.callFunction({name: 'deleteElement', data: {_id: item._id, list: getApp().globalData.collectionMarketList}})
+          //更新本地数据
+          if(isUpper) this.data.unboughtItems.splice(itemIndex, 1) 
+          else  this.data.boughtItems.splice(itemIndex, 1) 
+          //如果删除完所有事项，刷新数据，让页面显示无事项图片
+          if (this.data.unboughtItems.length === 0 && this.data.boughtItems.length === 0) {
+            this.setData({
+              allItems: [],
+              unboughtItems: [],
+              boughtItems: []
+            })
+          }
+        }
+
+        //触发显示更新
+        this.setData({boughtItems: this.data.boughtItems, unboughtItems: this.data.unboughtItems})
+
+      //如果编辑的不是自己的商品，显示提醒
+      }else{
+        wx.showToast({
+          title: '只能编辑自己的商品',
+          icon: 'error',
+          duration: 2000
+        })
+      }
     })
   },
 
@@ -194,47 +196,81 @@ Page({
     const itemIndex = element.currentTarget.dataset.index
     const item = this.data.unboughtItems[itemIndex]
 
-    await wx.cloud.callFunction({name: 'getOpenId'}).then(async openid => {
-      //如果购买自己的物品，显示提醒
-      if(item._openid === openid.result){
+    if (!item) {
+      return
+    }
+
+    if (!this.buyItemLocks) {
+      this.buyItemLocks = new Set()
+    }
+    if (this.buyItemLocks.has(item._id)) {
+      return
+    }
+
+    this.buyItemLocks.add(item._id)
+    wx.showLoading({
+      title: '购买中',
+      mask: true
+    })
+
+    try {
+      const res = await wx.cloud.callFunction({
+        name: 'purchaseItem',
+        data: {
+          _id: item._id,
+          list: getApp().globalData.collectionMarketList,
+          userList: getApp().globalData.collectionUserList,
+          storageList: getApp().globalData.collectionStorageList,
+        }
+      })
+
+      if (res.result && res.result.ok) {
+        this.setData({
+          credit: res.result.remainingCredit
+        })
+        item.available = false
+        this.filterItem()
+        wx.showToast({
+          title: '购买成功',
+          icon: 'success',
+          duration: 2000
+        })
+      } else if (res.result && res.result.reason === 'already_bought') {
+        item.available = false
+        this.filterItem()
+        wx.showToast({
+          title: '物品已被购买',
+          icon: 'error',
+          duration: 2000
+        })
+      } else if (res.result && res.result.reason === 'self_item') {
         wx.showToast({
           title: '不能购买自己的物品',
           icon: 'error',
           duration: 2000
         })
-      //如果没有积分，显示提醒
-      }else if(this.data.credit < item.credit){
+      } else if (res.result && res.result.reason === 'insufficient_credit') {
         wx.showToast({
           title: '积分不足...',
           icon: 'error',
           duration: 2000
         })
-      }else{
-        //购买对方物品，奖金从自己账号扣除，并添加物品到自己的库里
-        wx.cloud.callFunction({name: 'editAvailable', data: {_id: item._id, value: false, list: getApp().globalData.collectionMarketList}})
-        wx.cloud.callFunction({name: 'editCredit', data: {_openid: openid.result, value: -item.credit, list: getApp().globalData.collectionUserList}})
-        wx.cloud.callFunction({name: 'addElement', data: {
-            list: getApp().globalData.collectionStorageList,
-            credit: item.credit,
-            title: item.title,
-            desc: item.desc,
-        }})
-        
-        //显示提示
+      } else {
         wx.showToast({
-            title: '购买成功',
-            icon: 'success',
-            duration: 2000
+          title: '购买失败',
+          icon: 'error',
+          duration: 2000
         })
-
-        //触发显示更新
-        this.setData({
-          credit: this.data.credit - item.credit
-        })
-
-        item.available = false
-        this.filterItem()
       }
-    })
+    } catch (error) {
+      wx.showToast({
+        title: '购买失败',
+        icon: 'error',
+        duration: 2000
+      })
+    } finally {
+      this.buyItemLocks.delete(item._id)
+      wx.hideLoading()
+    }
   },
 })

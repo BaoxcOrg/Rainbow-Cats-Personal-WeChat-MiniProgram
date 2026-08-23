@@ -106,55 +106,56 @@ Page({
     const missionIndex = element.currentTarget.dataset.index
     const mission = isUpper === true ? this.data.unfinishedMissions[missionIndex] : this.data.finishedMissions[missionIndex]
 
+    //处理完成点击事件
+    if (index === 0) {
+      if(isUpper) {
+        await this.finishMission(element)
+      }else{
+        wx.showToast({
+          title: '任务已经完成',
+          icon: 'error',
+          duration: 2000
+        })
+      }
+      return
+    }
+
     await wx.cloud.callFunction({name: 'getOpenId'}).then(async openid => {
-
-        //处理完成点击事件
-        if (index === 0) {
-            if(isUpper) {
-                this.finishMission(element)
-            }else{
-                wx.showToast({
-                    title: '任务已经完成',
-                    icon: 'error',
-                    duration: 2000
-                })
-            }
-
-        }else if(mission._openid === openid.result){
-            //处理星标按钮点击事件
-            if (index === 1) {
-                wx.cloud.callFunction({name: 'editStar', data: {_id: mission._id, list: getApp().globalData.collectionMissionList, value: !mission.star}})
-                //更新本地数据
-                mission.star = !mission.star
-            }
-            
-            //处理删除按钮点击事件
-            else if (index === 2) {
-                wx.cloud.callFunction({name: 'deleteElement', data: {_id: mission._id, list: getApp().globalData.collectionMissionList}})
-                //更新本地数据
-                if(isUpper) this.data.unfinishedMissions.splice(missionIndex, 1) 
-                else this.data.finishedMissions.splice(missionIndex, 1) 
-                //如果删除完所有事项，刷新数据，让页面显示无事项图片
-                if (this.data.unfinishedMissions.length === 0 && this.data.finishedMissions.length === 0) {
-                    this.setData({
-                    allMissions: [],
-                    unfinishedMissions: [],
-                    finishedMissions: []
-                    })
-                }
-            }
-
-            //触发显示更新
-            this.setData({finishedMissions: this.data.finishedMissions, unfinishedMissions: this.data.unfinishedMissions})
-
-        //如果编辑的不是自己的任务，显示提醒
-        }else{
-            wx.showToast({
-            title: '只能编辑自己的任务',
-            icon: 'error',
-            duration: 2000
-            })
+      if(mission._openid === openid.result){
+        //处理星标按钮点击事件
+        if (index === 1) {
+          wx.cloud.callFunction({name: 'editStar', data: {_id: mission._id, list: getApp().globalData.collectionMissionList, value: !mission.star}})
+          //更新本地数据
+          mission.star = !mission.star
         }
+
+        //处理删除按钮点击事件
+        else if (index === 2) {
+          wx.cloud.callFunction({name: 'deleteElement', data: {_id: mission._id, list: getApp().globalData.collectionMissionList}})
+          //更新本地数据
+          if(isUpper) this.data.unfinishedMissions.splice(missionIndex, 1) 
+          else this.data.finishedMissions.splice(missionIndex, 1) 
+          //如果删除完所有事项，刷新数据，让页面显示无事项图片
+          if (this.data.unfinishedMissions.length === 0 && this.data.finishedMissions.length === 0) {
+            this.setData({
+              allMissions: [],
+              unfinishedMissions: [],
+              finishedMissions: []
+            })
+          }
+        }
+
+        //触发显示更新
+        this.setData({finishedMissions: this.data.finishedMissions, unfinishedMissions: this.data.unfinishedMissions})
+
+      //如果编辑的不是自己的任务，显示提醒
+      }else{
+        wx.showToast({
+          title: '只能编辑自己的任务',
+          icon: 'error',
+          duration: 2000
+        })
+      }
     })
   },
 
@@ -164,30 +165,71 @@ Page({
     const missionIndex = element.currentTarget.dataset.index
     const mission = this.data.unfinishedMissions[missionIndex]
 
-    await wx.cloud.callFunction({name: 'getOpenId'}).then(async openid => {
-      if(mission._openid != openid.result){
-        //完成对方任务，奖金打入对方账号
-        await wx.cloud.callFunction({name: 'editAvailable', data: {_id: mission._id, value: false, list: getApp().globalData.collectionMissionList}})
-        await wx.cloud.callFunction({name: 'editCredit', data: {_openid: mission._openid, value: mission.credit, list: getApp().globalData.collectionUserList}})
+    if (!mission) {
+      return
+    }
 
-        //触发显示更新
+    if (!this.finishMissionLocks) {
+      this.finishMissionLocks = new Set()
+    }
+    if (this.finishMissionLocks.has(mission._id)) {
+      return
+    }
+
+    this.finishMissionLocks.add(mission._id)
+    wx.showLoading({
+      title: '完成中',
+      mask: true
+    })
+
+    try {
+      const res = await wx.cloud.callFunction({
+        name: 'completeMission',
+        data: {
+          _id: mission._id,
+          list: getApp().globalData.collectionMissionList,
+          userList: getApp().globalData.collectionUserList,
+        }
+      })
+
+      if (res.result && res.result.ok) {
         mission.available = false
         this.filterMission()
-
-        //显示提示
         wx.showToast({
-            title: '任务完成',
-            icon: 'success',
-            duration: 2000
+          title: '任务完成',
+          icon: 'success',
+          duration: 2000
         })
-
-      }else{
+      } else if (res.result && res.result.reason === 'already_completed') {
+        mission.available = false
+        this.filterMission()
+        wx.showToast({
+          title: '任务已经完成',
+          icon: 'error',
+          duration: 2000
+        })
+      } else if (res.result && res.result.reason === 'self_mission') {
         wx.showToast({
           title: '不能完成自己的任务',
           icon: 'error',
           duration: 2000
         })
+      } else {
+        wx.showToast({
+          title: '任务完成失败',
+          icon: 'error',
+          duration: 2000
+        })
       }
-    })
+    } catch (error) {
+      wx.showToast({
+        title: '任务完成失败',
+        icon: 'error',
+        duration: 2000
+      })
+    } finally {
+      this.finishMissionLocks.delete(mission._id)
+      wx.hideLoading()
+    }
   },
 })
