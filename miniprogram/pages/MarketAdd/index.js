@@ -6,6 +6,18 @@ Page({
     
     credit: 0,
     maxCredit: getApp().globalData.maxCredit,
+    purchaseModeIndex: 0,
+    purchaseMode: 'other_only',
+    purchaseModes: [
+      {
+        name: '仅对方可买',
+        value: 'other_only',
+      },
+      {
+        name: '双方都可买',
+        value: 'shared',
+      },
+    ],
     presetIndex: 0,
     presets: [{
         name:"无预设",
@@ -72,6 +84,13 @@ Page({
       credit: Number.isFinite(credit) ? Math.min(this.data.maxCredit, Math.max(0, Math.floor(credit))) : 0
     })
   },
+  onPurchaseModeChange(e){
+    const purchaseModeIndex = Number(e.detail.value)
+    this.setData({
+      purchaseModeIndex,
+      purchaseMode: this.data.purchaseModes[purchaseModeIndex].value,
+    })
+  },
   onPresetChange(e){
     this.setData({
       presetIndex: e.detail.value,
@@ -136,6 +155,8 @@ Page({
       title: '',
       desc: '',
       credit: 0,
+      purchaseModeIndex: 0,
+      purchaseMode: 'other_only',
       presetIndex: 0,
       list: getApp().globalData.collectionMarketList,
     })

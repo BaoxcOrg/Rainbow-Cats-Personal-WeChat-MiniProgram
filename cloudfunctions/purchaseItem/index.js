@@ -30,18 +30,19 @@ exports.main = async (context) => {
     }
   }
 
-  if (itemRes.data._openid === currentOpenid) {
-    return {
-      ok: false,
-      reason: 'self_item'
-    }
-  }
-
   const itemCredit = Number(itemRes.data.credit)
+  const purchaseMode = itemRes.data.purchaseMode || 'other_only'
   if (!Number.isFinite(itemCredit)) {
     return {
       ok: false,
       reason: 'invalid_price'
+    }
+  }
+
+  if (purchaseMode !== 'shared' && itemRes.data._openid === currentOpenid) {
+    return {
+      ok: false,
+      reason: 'self_item'
     }
   }
 
@@ -71,7 +72,8 @@ exports.main = async (context) => {
       }
     }
 
-    if (latestItemRes.data._openid === currentOpenid) {
+    const latestPurchaseMode = latestItemRes.data.purchaseMode || 'other_only'
+    if (latestPurchaseMode !== 'shared' && latestItemRes.data._openid === currentOpenid) {
       await transaction.rollback()
       return {
         ok: false,

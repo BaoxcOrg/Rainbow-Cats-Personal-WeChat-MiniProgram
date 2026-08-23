@@ -33,6 +33,7 @@ style="background: white; height: 200px; width: 100%;">
           <view class="item-info">
             <view class="item-info_title">{{util.filterStr(item.title, 10)}}</view>
             <view class="item-info_award">💰 {{util.filterStr(item.credit, 10)}} 积分</view>
+            <view class="item-info_state">{{item.purchaseModeText}}</view>
             <view class="item-info_date">📅 {{util.cutStr(item.date, 10)}} 创建</view>
           </view>
           <view class="item-info_author">
@@ -54,6 +55,7 @@ style="background: white; height: 200px; width: 100%;">
           <view class="item-info">
             <view class="item-info_title">{{util.filterStr(item.title, 10)}}</view>
             <view class="item-info_award">💰 {{util.filterStr(item.credit, 10)}} 积分</view>
+            <view class="item-info_state">{{item.purchaseModeText}}</view>
             <view class="item-info_date">📅 {{util.cutStr(item.date, 10)}} 创建</view>
           </view>
           <view class="item-info_author">

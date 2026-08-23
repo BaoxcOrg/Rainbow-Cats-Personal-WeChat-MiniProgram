@@ -26,10 +26,19 @@ Page({
     this.getCurrentCredit()
     this.getUser()
     await wx.cloud.callFunction({name: 'getList', data: {list: getApp().globalData.collectionMarketList}}).then(data => {
-      this.setData({allItems: data.result.data})
+      this.setData({allItems: data.result.data.map(item => this.normalizeItem(item))})
       this.filterItem()
       this.getScreenSize()
     })
+  },
+
+  normalizeItem(item){
+    const purchaseMode = item.purchaseMode || 'other_only'
+    return {
+      ...item,
+      purchaseMode,
+      purchaseModeText: purchaseMode === 'shared' ? '双方都可购买' : '仅对方可购买',
+    }
   },
 
   async getUser(){

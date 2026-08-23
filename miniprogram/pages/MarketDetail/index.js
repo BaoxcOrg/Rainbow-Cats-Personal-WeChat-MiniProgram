@@ -28,17 +28,27 @@ Page({
     return date
   },
 
+  normalizeItem(item) {
+    const purchaseMode = item.purchaseMode || 'other_only'
+    return {
+      ...item,
+      purchaseMode,
+      purchaseModeText: purchaseMode === 'shared' ? '双方都可购买' : '仅对方可购买',
+    }
+  },
+
   // 根据 _id 值查询并显示商品
   async onShow() {
     if (this.data._id.length > 0) {
       // 根据 _id 拿到商品
       await wx.cloud.callFunction({name: 'getElementById', data: this.data}).then(data => {
+        const item = this.normalizeItem(data.result.data[0])
         // 将商品保存到本地，更新显示
         this.setData({
-          item: data.result.data[0],
-          dateStr: this.getDate(data.result.data[0].date).toDateString(),
-          timeStr: this.getDate(data.result.data[0].date).toTimeString(),
-          creditPercent: (data.result.data[0].credit / getApp().globalData.maxCredit) * 100,
+          item,
+          dateStr: this.getDate(item.date).toDateString(),
+          timeStr: this.getDate(item.date).toTimeString(),
+          creditPercent: (item.credit / getApp().globalData.maxCredit) * 100,
         })
 
         //确定商品关系并保存到本地

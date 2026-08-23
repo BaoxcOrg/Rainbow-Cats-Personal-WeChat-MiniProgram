@@ -18,6 +18,7 @@ exports.main = async (context) => {
       
       title: context.title,
       desc: context.desc,
+      ...(context.purchaseMode ? {purchaseMode: context.purchaseMode} : {}),
 
       available: true,
       status: 'open',

@@ -21,6 +21,10 @@
         <input class="credit-input" type="number" min="0" max="{{maxCredit}}" bindinput="onCreditInput" value="{{credit}}" />
       </view>
     </view>
+    <view class="form-cell">
+      <view class="form-cell_title">👥购买范围</view>
+      <picker mode="selector" bindchange="onPurchaseModeChange" value="{{purchaseModeIndex}}" range="{{purchaseModes}}" range-key="name">{{purchaseModes[purchaseModeIndex].name}}</picker>
+    </view>
   </view>
 
   <view class="footer">

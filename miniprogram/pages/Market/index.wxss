@@ -58,6 +58,10 @@
 .item-info_award {
   font-size: 10px;
 }
+.item-info_state {
+  font-size: 10px;
+  color: #ff5794;
+}
 
 .star {
   width: 40px;
